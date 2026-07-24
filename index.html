@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>輕量級聊天平台</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .chat-container { width: 100%; max-width: 600px; height: 85vh; background: #ffffff; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; }
+        .chat-header { background: #0084ff; color: white; padding: 16px; text-align: center; font-size: 1.2rem; font-weight: bold; }
+        .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: #e5ddd5; }
+        .message-wrapper { display: flex; flex-direction: column; }
+        .message-wrapper.other { align-items: flex-start; }
+        .message-wrapper.self { align-items: flex-end; }
+        .sender-name { font-size: 0.8rem; color: #555; margin-bottom: 4px; margin-left: 4px; margin-right: 4px; }
+        .message-bubble { padding: 10px 14px; border-radius: 18px; max-width: 75%; word-wrap: break-word; line-height: 1.4; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .message-wrapper.other .message-bubble { background: #ffffff; color: #333; border-top-left-radius: 4px; }
+        .message-wrapper.self .message-bubble { background: #d9fdd3; color: #111; border-top-right-radius: 4px; }
+        .chat-input-area { display: flex; padding: 16px; background: #f0f0f0; gap: 10px; align-items: center; }
+        .chat-input-area input[type="text"] { padding: 12px; border: 1px solid #ccc; border-radius: 20px; outline: none; font-size: 1rem; }
+        #usernameInput { width: 100px; flex-shrink: 0; text-align: center; }
+        #messageInput { flex: 1; }
+        .send-btn { padding: 10px 20px; background: #0084ff; color: white; border: none; border-radius: 20px; cursor: pointer; font-size: 1rem; font-weight: bold; }
+        .send-btn:hover { background: #0073e6; }
+        .send-btn:disabled { background: #a5a5a5; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="chat-header">測試聊天室</div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-area">
+        <input type="text" id="usernameInput" placeholder="暱稱" value="訪客">
+        <input type="text" id="messageInput" placeholder="輸入訊息...">
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">傳送</button>
+    </div>
+</div>
+
+<script>
+    // 已經幫您替換成您提供的 GAS 網址
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwgXiNY7XI0Y4jlKIs9QWG5A1QpzrFYfDV7J_Y4TI5Y_B_9Jk8z0Lj_1IXyQ3we9IXZ/exec';
+    
+    const chatBox = document.getElementById('chatMessages');
+    const messageInput = document.getElementById('messageInput');
+    const usernameInput = document.getElementById('usernameInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    async function fetchMessages() {
+        try {
+            const response = await fetch(`${SCRIPT_URL}?action=getMessages`); 
+            const data = await response.json();
+            
+            chatBox.innerHTML = ''; 
+            const currentName = usernameInput.value.trim();
+
+            data.forEach(msg => {
+                const isSelf = (msg.name === currentName);
+                const wrapper = document.createElement('div');
+                wrapper.className = `message-wrapper ${isSelf ? 'self' : 'other'}`;
+                
+                wrapper.innerHTML = `
+                    ${!isSelf ? `<div class="sender-name">${msg.name}</div>` : ''}
+                    <div class="message-bubble">${msg.message}</div>
+                `;
+                chatBox.appendChild(wrapper);
+            });
+            chatBox.scrollTop = chatBox.scrollHeight;
+        } catch (error) {
+            console.log('尚未讀取到訊息或發生錯誤:', error);
+        }
+    }
+
+    async function sendMessage() {
+        const name = usernameInput.value.trim() || '無名氏';
+        const text = messageInput.value.trim();
+        if (!text) return;
+
+        sendBtn.disabled = true;
+        messageInput.value = '';
+
+        const payload = { name: name, message: text, action: "sendMessage" };
+
+        try {
+            await fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify(payload),
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+            });
+            await fetchMessages();
+        } catch (error) {
+            alert('訊息發送失敗！請按 F12 查看錯誤訊息。');
+        } finally {
+            sendBtn.disabled = false;
+            messageInput.focus();
+        }
+    }
+
+    messageInput.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    fetchMessages();
+    setInterval(fetchMessages, 3000);
+</script>
+</body>
+</html>
